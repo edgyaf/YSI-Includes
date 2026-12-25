@@ -129,30 +129,51 @@ public _Inline_BCryptHashDone(Func:cb<si>, arg2)
 
 stock bool:BCrypt_CheckInline(const password[], const hash[], Func:cb<i>)
 {
+	new
+		bool:success = false;
 	switch (BCrypt_GetPlugin())
 	{
 	case BCRYPT_PLUGIN_VERSION_LASSIR:
-		return _YSI_BCryptCheckA(password, hash, YSI_gsc_Inline_BCryptCheckDone, YSI_gcII, _:cb, -1);
+		success = _YSI_BCryptCheckA(password, hash, YSI_gsc_Inline_BCryptCheckDone, YSI_gcII, _:cb, -1);
 	case BCRYPT_PLUGIN_VERSION_SREYAS_1, BCRYPT_PLUGIN_VERSION_SREYAS_2, BCRYPT_PLUGIN_VERSION_SREYAS_3, BCRYPT_PLUGIN_VERSION_SREYAS_4:
-		return _YSI_BCryptCheckB(_:cb, YSI_gsc_Inline_BCryptCheckDone, password, hash);
+		success = _YSI_BCryptCheckB(_:cb, YSI_gsc_Inline_BCryptCheckDone, password, hash);
 	default:
-		return false;
+	{
+		// None found.
 	}
+	}
+	if (success)
+	{
+		// The plugin calls back later, so keep the closure alive until then.
+		Indirect_Claim(cb);
+	}
+	return success;
 }
 
 stock BCrypt_HashInline(const password[], cost = 12, {F@_@s, F@_@si}:cb, tag = tagof (cb))
 {
+	new
+		bool:success = false;
 	++_YSI_gHashID;
 	Indirect_SetTag(cb, tag);
 	Indirect_SetMeta(cb, _YSI_gHashID);
 	switch (BCrypt_GetPlugin())
 	{
 	case BCRYPT_PLUGIN_VERSION_LASSIR:
-		return _YSI_BCryptHashA(password, cost, YSI_gsc_Inline_BCryptHashDone, YSI_gcI, _:cb) ? _YSI_gHashID : 0;
+		success = _YSI_BCryptHashA(password, cost, YSI_gsc_Inline_BCryptHashDone, YSI_gcI, _:cb);
 	case BCRYPT_PLUGIN_VERSION_SREYAS_1, BCRYPT_PLUGIN_VERSION_SREYAS_2, BCRYPT_PLUGIN_VERSION_SREYAS_3, BCRYPT_PLUGIN_VERSION_SREYAS_4:
-		return _YSI_BCryptHashB(_:cb, YSI_gsc_Inline_BCryptHashDone, password, cost) ? _YSI_gHashID : 0;
+		success = _YSI_BCryptHashB(_:cb, YSI_gsc_Inline_BCryptHashDone, password, cost);
 	default:
-		return 0;
+	{
+		// None found.
 	}
+	}
+	if (success)
+	{
+		// The plugin calls back later, so keep the closure alive until then.
+		Indirect_Claim(cb);
+		return _YSI_gHashID;
+	}
+	return 0;
 }
 
