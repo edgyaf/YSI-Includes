@@ -93,6 +93,11 @@ Optional plugins:
 	Me - sscanf2, fixes2, Whirlpool.
 */
 
+// The text sets code was removed part-way through a rewrite, but is still used.
+// Say so here, instead of giving many unrelated errors (or "cannot read from
+// file", from the length of the nested include paths).
+#error y_text is unfinished in this version of YSI and does not compile.  Libraries using it (y_races, y_users, y_zonenames) do not work either.
+
 #if defined _inc_y_text
 	#undef _inc_y_text
 #endif

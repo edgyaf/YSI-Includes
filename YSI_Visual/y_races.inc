@@ -89,6 +89,9 @@ Optional plugins:
 	Me - sscanf2, fixes2, Whirlpool.
 */
 
+// Remove this once y_text compiles again.
+#error y_races does not work in this version of YSI, because it needs y_text, which is unfinished and does not compile.
+
 #if !defined _INC_y_races
 	#tryinclude "y_races\y_races_entry"
 #endif
