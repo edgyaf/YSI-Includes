@@ -72,9 +72,19 @@ Optional plugins:
 */
 
 // Allocate some space right at the top of the stack for callback parameters.
+//
+// The server copies string and array parameters to the start of the heap BEFORE
+// any of our code runs, so any callback given more data than this (in cells, for
+// all its parameters together) overwrites live allocations - timers, inlines,
+// dialogs, etc.  Define this as a larger number if you need more.
 #if !defined YSI_DEFAULT_MALLOC
-	// Rounds up to 16n-1, so will actually allocate 2047 bytes.
-	#define YSI_DEFAULT_MALLOC (2047)
+	// Rounded up to `16n - 1` cells.
+	#if MALLOC_MEMORY >= 1048576
+		#define YSI_DEFAULT_MALLOC (65535)
+	#else
+		// Don't use up too much of a small pool.
+		#define YSI_DEFAULT_MALLOC (2047)
+	#endif
 #endif
 
 forward Alloc:Malloc_Allocate(size, const bool:clear = false);
