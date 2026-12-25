@@ -79,6 +79,7 @@ Optional plugins:
 #include "..\..\YSI_Core\y_utils"
 
 #include "..\..\YSI_Storage\y_xml"
+#include "..\..\YSI_Data\y_bit"
 
 #include "..\..\YSI_Server\y_colours"
 #include "..\..\YSI_Coding\y_stringhash"
