@@ -166,7 +166,7 @@ Optional named parameters:
 Declare a function that can be called after a given delay:
 
 ```pawn
-@timer(5000, .initial = 1000) RepeatMessage(playerid, colour, style, const string:message[])
+@timer(5000) RepeatMessage(playerid, colour, style, const string:message[])
 {
 	if (style == -1)
 	{
@@ -174,7 +174,7 @@ Declare a function that can be called after a given delay:
 	}
 	else
 	{
-		GameTextForPlayer(playerid, style, 5000, message);
+		GameTextForPlayer(playerid, message, 5000, style);
 	}
 }
 ```
@@ -185,8 +185,22 @@ Required parameters:
 
 Optional named parameters:
 
-* `initial` - How long before the first call, if it is different to the normal call delay time.
-* `repeat` - Number of times to repeat, `0` for default (forever when called with `repeat` and once when called with `defer`).
+* `auto` - Start the timer automatically and run it forever, instead of using `defer` or `repeat`.  Only for functions with no parameters (run once for the whole server, like `task`), or just `playerid` (run for every player, like `ptask`).
+
+The number of repeats is not an option here, it is given when the timer is started:
+
+```pawn
+// Called once.
+defer RepeatMessage(playerid, COLOUR, -1, "Hello");
+
+// Called until stopped.
+repeat RepeatMessage(playerid, COLOUR, -1, "Hello");
+
+// Called three times.
+repeat[3] RepeatMessage(playerid, COLOUR, -1, "Hello");
+```
+
+For a different delay before the first call use `Timer_CreateCallback` from *y_inline_timers*, which takes the initial delay, the normal delay, and the number of calls.
 
 Side-note:  In default pawn there is a function called `settimer`, different to SA:MP/open.mp's `SetTimer`, which only takes a delay time, not a target function.  This can only call a single function, and that function is called `@timer()`.  Here `@` is used in its role as an alternative to `public` (the `@` remains part of the name, so `@timer()` is the same as `public @timer()` and all functions starting with `@` are always `public`).  In open.mp and any other uses of YSI `settimer` is not used, and neither is the `@` prefix for publics (with the notable exception of YSI internals, hence *y_hooks* for example currently using the function name prefix of `@yH_`).  Even if you wanted to write a function called `@timer()` the `@timer` annotation would most likely not conflict because of the double `()()` detected by the declaration `#define @timer(%3)%0(%1)`.
 
