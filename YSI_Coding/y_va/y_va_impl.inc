@@ -538,6 +538,14 @@ static stock YVA2_Initalise()
 #endif
 		csm2[CodeScanMatcher],
 		csm3[CodeScanMatcher];
+	{
+		// Before November 2023 the fast scanner in amx_assembly relied on something
+		// else having already initialised the disassembler.  Without this it finds
+		// nothing with those versions, so every `___` is reported as "bare".
+		new
+			dctx[DisasmContext];
+		DisasmInit(dctx);
+	}
 	CodeScanInit(scanner);
 #if __COMPILER_O2
 	/*
