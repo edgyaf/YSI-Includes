@@ -119,6 +119,23 @@ static stock Timer_InlineRepeat(Func:func<>)
 /*-------------------------------------------------------------------------*//**
  * <library>y_inline_timers</library>
  * <remarks>
+ *   Internal function to release a finished timer's closure.  Always called from
+ *   its own timer, never directly, because the closure is still in use until the
+ *   inline function returns (non-const inlines are even written back to it).
+ * </remarks>
+ *//*------------------------------------------------------------------------**/
+
+static stock Timer_InlineRelease(Func:func<>)
+{
+	Debug_Print5("Timer_InlineRelease called: %d", _:func);
+	// Clear the meta first, so that killing an old handle does nothing.
+	Indirect_SetMeta(func, 0);
+	Indirect_Release(func);
+}
+
+/*-------------------------------------------------------------------------*//**
+ * <library>y_inline_timers</library>
+ * <remarks>
  *   Internal function to allow initial offset times.
  * </remarks>
  *//*------------------------------------------------------------------------**/
@@ -138,9 +155,10 @@ static stock Timer_InlineCount(Func:func<>, time, count)
 	}
 	case 0:
 	{
-		// Call before release.
+		// Release after the call.  This is stored in the meta so that if the
+		// function kills its own timer the closure is still only released once.
+		Indirect_SetMeta(func, SetTimerEx(&Timer_InlineRelease<tF@_@:>, 0, false, YSI_gcI, _:func));
 		@.func();
-		Indirect_Release(func);
 		Debug_Print7("y_inlineTimerCount ending: %d (%d)", _:func, ++YSI_gsCalls);
 	}
 	default:
@@ -245,7 +263,13 @@ stock Timer_KillCallback(func)
 {
 	Debug_Print3("Timer_KillCallback called: %d", func);
 	new timer = Indirect_GetMeta(func);
-	Indirect_Release(func);
+	if (!timer)
+	{
+		// Already ended.
+		return 0;
+	}
+	// Don't release the closure here, this may be called from within it.
+	Indirect_SetMeta(func, SetTimerEx(&Timer_InlineRelease<tF@_@:>, 0, false, YSI_gcI, func));
 	return KillTimer(timer);
 }
 
