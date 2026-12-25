@@ -156,6 +156,15 @@ stock E_BCRYPT_PLUGIN_VERSION:BCrypt_GetPlugin()
 		{
 			YSI_g_sBCryptPlugin = BCRYPT_PLUGIN_VERSION_SREYAS_2;
 		}
+		else if (!Server_HasNative("heapspace"))
+		{
+			// This native always exists, so if it can't be found the problem is
+			// with the script used to look for natives, not with the plugins.
+			// On Linux `filterscripts/../scriptfiles` is only a valid path when
+			// the `filterscripts` directory exists.
+			Debug_Error("Could not load `scriptfiles/ysi_aux_runtime.amx`, so can't detect the BCrypt plugin.  Ensure the `filterscripts` directory exists!");
+			YSI_g_sBCryptPlugin = BCRYPT_PLUGIN_VERSION_UNKNOWN;
+		}
 		else
 		{
 			Debug_Error("No known BCrypt plugin is loaded.  Load Lassir or Sreyas-Sreelal!");
