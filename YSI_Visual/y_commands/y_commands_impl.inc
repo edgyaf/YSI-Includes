@@ -1268,7 +1268,7 @@ GLOBAL__ Command_ReProcess(p,const string:c[],h)
 {
 	new
 		e_COMMAND_ERRORS:sErr = Command_ReProcess__(p, c, h);
-	return Command_Error(playerid, sErr);
+	return Command_Error(p, sErr);
 }
 
 /*
