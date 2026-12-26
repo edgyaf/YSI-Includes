@@ -8,6 +8,14 @@ Similar to `#`, but more complete in that it handles brackets, commas, and more.
 | `STRINGISE__(A)"B"`  | `<invalid>` |
 | `STRINGISE__(A "B")` | ``"A`B`"``  |
 
+Strings can contain `!`, `'`, and `(`, up to a point.  If you get `expected token: "-string end-"` from a string with
+more than three `!`s, several different special characters, or an unmatched `[` or `{`, store it in a variable first:
+
+```pawn
+new const EXPECTED[] = "One! Two! Three! Four!";
+ASSERT_SAME(str, EXPECTED);
+```
+
 ## YSI
 
 For general YSI information, see the following links:

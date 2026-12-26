@@ -78,11 +78,33 @@ Optional plugins:
 
 #define SZB_:%9```%0(%1)%2``` SZB_:%9```%0\40;%1\41;%2```
 #define SZQ_:%9```%0"%1"%2``` SZQ_:%9```%0\96;%1\96;%2```
+
+// `SZQ_` looks for the end of a string by scanning from just after the opening
+// `"`, but the pre-processor skips anything that looks like another string, or
+// an open bracket, while scanning.  So the end of `"Hello!"` is missed because
+// `!"` is the start of a packed string.  Replace those characters first.  These
+// must match the closing `"` as well, or the rest of the text is scanned as if
+// the strings and the code between them were swapped.
+//
+//   `SZI_` - "a!"
+//   `SZJ_` - "a!b!"
+//   `SZK_` - "a!b!c!"
+//   `SZD_` - "a'b!"
+//   `SZA_` - "a'b"
+//   `SZO_` - "a(b"
+//
+#define SZI_:%9```%0"%1!"%2``` SZI_:%9```%0\96;%1\33;\96;%2```
+#define SZJ_:%9```%0"%1!%2!"%3``` SZJ_:%9```%0\96;%1\33;%2\33;\96;%3```
+#define SZK_:%9```%0"%1!%2!%3!"%4``` SZK_:%9```%0\96;%1\33;%2\33;%3\33;\96;%4```
+#define SZD_:%9```%0"%1'%2!"%3``` SZD_:%9```%0\96;%1\39;%2\33;\96;%3```
+#define SZA_:%9```%0"%1'%2"%3``` SZA_:%9```%0\96;%1\39;%2\96;%3```
+#define SZO_:%9```%0"%1(%2"%3``` SZO_:%9```%0\96;%1\40;%2\96;%3```
+
 #define SZP_:%9```%0!%2``` SZP_:%9```%0\33;%2```
 #define SZC_:%9```%0,%2``` SZC_:%9```%0\44;%2```
 #define SZN_:%9```%0:%2``` SZN_:%9```%0\58;%2```
 #define SZE_:%9```%0``` "\"%0\""
 
-#define STRINGISE__(%0) (_:SZB_:SZP_:SZQ_:SZC_:SZN_:SZE_:```%0```)
+#define STRINGISE__(%0) (_:SZB_:SZP_:SZI_:SZJ_:SZK_:SZD_:SZA_:SZO_:SZQ_:SZC_:SZN_:SZE_:```%0```)
 #define STRINGIZE__ STRINGISE__
 

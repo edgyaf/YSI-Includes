@@ -1484,6 +1484,7 @@ static stock y_testing_ReturnHello()
 #include "..\y_core\y_cell_tests"
 #include "..\y_core\y_amx_tests"
 #include "..\..\YSI_Coding\y_unique\y_unique_tests"
+#include "..\..\YSI_Server\y_stringise\y_stringise_tests"
 #if defined YSI_NO_TEST_WARNINGS
 	#pragma warning pop
 #endif
