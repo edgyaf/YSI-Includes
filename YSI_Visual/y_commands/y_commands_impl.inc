@@ -571,7 +571,7 @@ GLOBAL__ Command_AddAlt__(oidx, const string:cmd[], bool:inherit)
 	strpack(YSI_g_sCommandName, YSI_g_sCommandName, cellmax);
 	Debug_Print5("Command_AddAlt: packed %s, %s", YSI_g_sCommandName, cmd);
 	Debug_Print5("Command_AddAlt: unpacked %s, %s", Unpack(YSI_g_sCommandName), Unpack(cmd));
-	if (strcmp(YSI_g_sCommandName, cmd))
+	if (strfind(YSI_g_sCommandName, "@") != -1)
 	{
 		// There is any punycode command.
 		YSI_g_sSystemSettings |= e_COMM_FLAG_PUNYCODE;
@@ -783,10 +783,15 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 		sHash = 5381;
 		while ((_:sFlags = cmdtext[sPos]) > ' ')
 		{
-			YSI_g_sCommandName[sPos - _:sRet] = _:sFlags,
-			sHash = sHash * 33 ^ _:sFlags,
+			sFlags = e_COMMAND_FLAGS:tolower(_:sFlags),
+			sHash = sHash * 33 ^ _:sFlags;
+			if (sPos - _:sRet < sizeof (YSI_g_sCommandName) - 1)
+			{
+				YSI_g_sCommandName[sPos - _:sRet] = _:sFlags;
+			}
 			++sPos;
 		}
+		YSI_g_sCommandName[min(sPos - _:sRet, sizeof (YSI_g_sCommandName) - 1)] = '\0';
 	}
 	// Skip whitespace.
 	while (cmdtext[sPos] == ' ') ++sPos; // Better/slower: ('\0' < cmdtext[sPos] <= ' ').
@@ -1511,20 +1516,13 @@ GLOBAL__ void:Command_SetPlayerNamed(const string:f[],p,bool:s)
 static stock Command_Find__(const string:cmd[], playerid)
 {
 	new
+		encoded[64],
+		hash,
 		id,
 		candidate = COMMAND_NOT_FOUND;
-	if (YSI_g_sSystemSettings & e_COMM_FLAG_PUNYCODE)
-	{
-		new
-			encoded[64],
-			hash;
-		Puny_EncodeHash(encoded, cmd, hash, sizeof (encoded), '@'),
-		id = HashMap_GetWithHash(YSI_g_sCommandMap, encoded, hash);
-	}
-	else
-	{
-		id = HashMap_Get(YSI_g_sCommandMap, cmd);
-	}
+	// Always do this, as it also ignores the case.
+	Puny_EncodeHash(encoded, cmd, hash, sizeof (encoded), '@'),
+	id = HashMap_GetWithHash(YSI_g_sCommandMap, encoded, hash);
 	Debug_Print4("Command_Find__ called: %s, %d, %d, %d", cmd, playerid, alts, id);
 	if (id == COMMAND_NOT_FOUND)
 	{
@@ -2859,7 +2857,7 @@ GLOBAL__ Command_AddCallback__(const string:c[],p,i,f)
 		{
 			HashMap_RemoveKeyWithHash(YSI_g_sCommandMap, YSI_g_sCommandName, hash);
 		}
-		if (strcmp(YSI_g_sCommandName, c))
+		if (strfind(YSI_g_sCommandName, "@") != -1)
 		{
 			// There is any punycode command.
 			YSI_g_sSystemSettings |= e_COMM_FLAG_PUNYCODE;
@@ -3189,7 +3187,7 @@ GLOBAL__ Command_Add__(const string:cmd[], ptr)
 		id;
 	// The commands all need to be stored packed.
 	Debug_Print2("Command_Add: %s, %d", Unpack(cmd), ptr);
-	if (strfind(cmd, "@") == -1)
+	if (strfind(cmd, "@") != -1)
 	{
 		// There is any punycode command.
 		YSI_g_sSystemSettings |= e_COMM_FLAG_PUNYCODE;

@@ -48,6 +48,26 @@ CMD:me(playerid, params[])
 YCMD:i(playerid, params[], help) = me;
 ```
 
+## Special Characters
+
+Function names can only use basic letters, numbers, `_`, and `@`; so commands with other characters are
+declared using [punycode](https://en.wikipedia.org/wiki/Punycode), with `@` instead of `-`.  For example
+"bücher" is `bcher-kva`:
+
+```pawn
+// Used as `/bücher`.
+YCMD:bcher@kva(playerid, params[], help)
+{
+	return 1;
+}
+```
+
+If there are no basic characters at all the name still starts with `@`, so "üü" (`tdaa`) is `YCMD:@tdaa`.
+
+Scripts see the bytes the client sent, not unicode, so for code pages other than Western European (1252)
+an online converter may give the wrong name.  Print the correct one with `Puny_Encode` in a script saved
+with the same code page, then replace the last `-` with `@`.
+
 ## `@cmd()`
 
 `YCMD:` looks like a tag, which has a meaning in pawn and shouldn't be used to declare special function types.  Thus YSI is moving towards decorators, which are function-like prefixes to function names starting with `@`.  You can always identify a decorated function as `@decorator() function()`, as opposed to `Tag:function()` which is ambiguous.  To declare a basic command use `@cmd()` (or `@command()`, they're synonyms):
