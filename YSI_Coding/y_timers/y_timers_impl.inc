@@ -552,6 +552,9 @@ stock _Timer_F(Timer:slot = Timer:-1, force = 0)
 		{
 			return 0;
 		}
+		// The timer function has ended, so there's no longer a current timer.
+		// Otherwise a later `STOP__;` elsewhere would free this one again.
+		_YSI_g_sCurrentTimer = Timer:0;
 		// "next"
 		force = mget(Alloc:slot, 2);
 		if (--force == -1)
