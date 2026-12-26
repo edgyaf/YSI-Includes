@@ -544,9 +544,22 @@ global void:Server_DoAuxRuntimeLoad()
 	
 	// Always re-dump the file if we get to here.
 	Server_DumpFile();
+	deleteproperty(27, YSI_gscResultA);
 	SendRconCommand(__const("loadfs ../scriptfiles/ysi_aux_runtime"));
 	if (fexist("ysi_aux_runtime.amx"))
 	{
+		if (!existproperty(27, YSI_gscResultA))
+		{
+			// It didn't load now, but another script may have already loaded it.
+			setproperty(27, YSI_gscOnClientCheckResponse, 0);
+			SendRconCommand(__const(YSI_gscOnClientCheckResponse));
+			if (!getproperty(27, YSI_gscOnClientCheckResponse))
+			{
+				// On Linux `filterscripts/../scriptfiles` is only a valid path
+				// when the `filterscripts` directory exists.
+				Debug_Error("Could not load `scriptfiles/ysi_aux_runtime.amx`, so can't detect natives.  Ensure the `filterscripts` directory exists (it can be empty)!");
+			}
+		}
 		#if defined YSI_FIX_CALLBACKS
 			state OnClientCheckResponse : OnClientCheckResponse_GM;
 		#endif
