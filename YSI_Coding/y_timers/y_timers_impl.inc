@@ -424,9 +424,14 @@ stock Timer_GetCallCount(Timer:slot = Timer:-1)
 {
 	if (!~slot)
 	{
+		// This is already the timer's data, not an ID to look up.
 		slot = _YSI_g_sCurrentTimer;
 	}
-	if ((slot = Timer:_Timer_Get(slot)))
+	else
+	{
+		slot = Timer:_Timer_Get(slot);
+	}
+	if (slot)
 	{
 		new count = mget(Alloc:slot, 2);
 		// Repeat forever, or repeat N?  If forever, `count` is `0` and slto 3 is
@@ -440,7 +445,7 @@ stock bool:Timer_IsRunning(Timer:slot = Timer:-1)
 {
 	if (!~slot)
 	{
-		slot = _YSI_g_sCurrentTimer;
+		return _YSI_g_sCurrentTimer != Timer:0;
 	}
 	return _Timer_Get(slot) != NO_ALLOC;
 }
