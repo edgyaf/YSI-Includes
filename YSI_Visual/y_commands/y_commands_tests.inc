@@ -428,6 +428,33 @@ YCMD:y_commands_reprocess(playerid, params[], help)
 	return 1;
 }
 
+static stock
+	YSI_gsOuterParams[64];
+
+YCMD:y_commands_nested(playerid, params[], help)
+{
+	#pragma unused help
+	// Like a `/help` command - calls another command using its own parameters.
+	Command_ReProcess(playerid, params, true);
+	StrCpy(YSI_gsOuterParams, params);
+	return 1;
+}
+
+@test(.group = "y_commands") y_commands_ReProcessNested()
+{
+	call OnPlayerConnect(35);
+	YSI_gsPlayerid = INVALID_PLAYER_ID;
+	YSI_gsParams[0] = '\0';
+	YSI_gsHelp = -1;
+	YSI_gsOuterParams[0] = '\0';
+	Command_ReProcess(35, "y_commands_nested y_commands_reprocess one two", 0);
+	ASSERT_EQ(YSI_gsPlayerid, 35);
+	ASSERT_SAME(YSI_gsParams, "one two");
+	ASSERT_EQ(YSI_gsHelp, 1);
+	// The inner command must not change the parameters of the outer one.
+	ASSERT_SAME(YSI_gsOuterParams, "y_commands_reprocess one two");
+}
+
 @test(.group = "y_commands") y_commands_ReProcess()
 {
 	call OnPlayerConnect(33);

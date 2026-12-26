@@ -947,13 +947,16 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 			// this code but then realised that the update would ignore the
 			// case where a command was in both the current script and
 			// another script, but the other script was the master script.
-			static
-				sParams[144];
-			sParams[0] = '\0',
-			strcat(sParams, cmdtext[sPos]),
+			//
+			// This can't be `static`.  Commands can call other commands, often
+			// with (part of) their own `params` as the input, so a shared
+			// buffer would be overwritten while it was still in use.
+			new
+				params[144];
+			strcat(params, cmdtext[sPos]),
 			// Strip out all other flags.
 			help &= 1;
-			//sRet = Command_FastCall(sFlags, sHash, playerid, sParams, bool:(help & 1), true);
+			//sRet = Command_FastCall(sFlags, sHash, playerid, params, bool:(help & 1), true);
 			//Debug_Print4("Command_FastCall called: %08x, %08x, %d, \"%s\", %d, %d", _:flags, func, playerid, params, help, unique);
 			//#pragma unused params
 			// `params` is NOT `const` here.  This is NOT a mistake.  I mean...
@@ -970,7 +973,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 				//INDIRECTION_TAG = tagof(tagISI),
 				sHash = AMX_Read(INDIRECTION_DATA + E_INDIRECTION_HANDER__);
 				#emit PUSH.ADR     help
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.ADR     playerid
 				#emit PUSH.C       __3_cells
 				#emit LCTRL        __cip
@@ -988,7 +991,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 				INDIRECTION_DATA = sHash - YSI_g_sCodSize,
 				//INDIRECTION_TAG = tagof(tagIS),
 				sHash = AMX_Read(INDIRECTION_DATA + E_INDIRECTION_HANDER__);
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.ADR     playerid
 				#emit PUSH.C       __2_cells
 				#emit LCTRL        __cip
@@ -1006,7 +1009,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 				INDIRECTION_DATA = sHash - YSI_g_sCodSize,
 				//INDIRECTION_TAG = tagof(tagS),
 				sHash = AMX_Read(INDIRECTION_DATA + E_INDIRECTION_HANDER__);
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.C       __1_cells
 				#emit LCTRL        __cip
 				#emit ADD.C        __11_cells
@@ -1021,7 +1024,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 			{
 				Debug_Print5("Command_FastCall: Type PTR_ISI");
 				#emit PUSH.S       help
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.S       playerid
 				#emit PUSH.C       __3_cells
 				#emit LCTRL        __cip
@@ -1036,7 +1039,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 			case e_COMMAND_FLAG_PTR_IS:
 			{
 				Debug_Print5("Command_FastCall: Type PTR_IS");
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.S       playerid
 				#emit PUSH.C       __2_cells
 				#emit LCTRL        __cip
@@ -1051,7 +1054,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 			case e_COMMAND_FLAG_PTR_S:
 			{
 				Debug_Print5("Command_FastCall: Type PTR_S");
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.C       __1_cells
 				#emit LCTRL        __cip
 				#emit ADD.C        __11_cells
@@ -1071,7 +1074,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 				}
 				sHash = AMX_Read(sHash * __defsize_cells + AMX_HEADER_PUBLICS);
 				#emit PUSH.S       help
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.S       playerid
 				#emit PUSH.C       __3_cells
 				#emit LCTRL        __cip
@@ -1091,7 +1094,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 					return COMMAND_UNDEFINED;
 				}
 				sHash = AMX_Read(sHash * __defsize_cells + AMX_HEADER_PUBLICS);
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.S       playerid
 				#emit PUSH.C       __2_cells
 				#emit LCTRL        __cip
@@ -1110,7 +1113,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 				{
 					return COMMAND_UNDEFINED;
 				}
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.C       __1_cells
 				#emit LCTRL        __cip
 				#emit ADD.C        __11_cells
@@ -1125,7 +1128,7 @@ static stock e_COMMAND_ERRORS:Command_ReProcess__(playerid, const string:cmdtext
 			{
 				Debug_Print5("Command_FastCall: Type NRM_ISI");
 				#emit PUSH.S       help
-				#emit PUSH.C       sParams
+				#emit PUSH.ADR     params
 				#emit PUSH.S       playerid
 				#emit PUSH.C       __3_cells
 				#emit LCTRL        __cip
