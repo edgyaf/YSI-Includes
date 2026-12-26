@@ -5388,3 +5388,33 @@ static stock
 	}
 }
 
+@test(.group = "y_iterate") y_iterate_VehicleOccupantBreak()
+{
+	// Leaving these loops early used to leak memory until the server crashed, and
+	// nesting them ended the outer loop too soon.
+	new count = 0;
+	CallLocalFunction("OnPlayerStateChange", "iii", 5, _:PLAYER_STATE_DRIVER, _:PLAYER_STATE_ONFOOT);
+	CallLocalFunction("OnPlayerStateChange", "iii", 6, _:PLAYER_STATE_PASSENGER, _:PLAYER_STATE_ONFOOT);
+	for (new n = 0; n != 200; ++n)
+	{
+		foreach (new i : VehicleOccupant)
+		{
+			ASSERT_EQ(i, 5);
+			++count;
+			break;
+		}
+	}
+	ASSERT_EQ(count, 200);
+	count = 0;
+	foreach (new i : VehicleOccupant)
+	{
+		foreach (new j : VehicleOccupant)
+		{
+			count += i * 10 + j;
+		}
+	}
+	ASSERT_EQ(count, 55 + 56 + 65 + 66);
+	CallLocalFunction("OnPlayerStateChange", "iii", 5, _:PLAYER_STATE_ONFOOT, _:PLAYER_STATE_DRIVER);
+	CallLocalFunction("OnPlayerStateChange", "iii", 6, _:PLAYER_STATE_ONFOOT, _:PLAYER_STATE_PASSENGER);
+}
+

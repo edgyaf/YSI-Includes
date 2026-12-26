@@ -1159,111 +1159,47 @@ static stock const
 	#define OnPlayerStateChange(%0,%1,%2) CHAIN_PUBLIC:Iter_OnPlayerStateChange(%0, %1, %2)
 	CHAIN_FORWARD:Iter_OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate) = 1;
 	
-	iterfunc stock VehicleOccupant(vehicleid = INVALID_VEHICLE_ID, bool:includeDriver = true, bool:includePassenger = true)
+	// These are deliberately not `yield` iterators.  Those never release their saved
+	// state when a loop is left early (`break` or `return`), and can't be nested.
+	iterfunc stock VehicleOccupant(cur, vehicleid = INVALID_VEHICLE_ID, bool:includeDriver = true, bool:includePassenger = true)
 	{
-		if (includeDriver && includePassenger)
+		cur = (cur == -1) ? Iter_First(PlayersFromVehicles) : Iter_Next(PlayersFromVehicles, cur);
+		while (cur != Iter_End(PlayersFromVehicles))
 		{
-			if (vehicleid == INVALID_VEHICLE_ID)
+			if (vehicleid == INVALID_VEHICLE_ID || GetPlayerVehicleID(cur) == vehicleid)
 			{
-				FOREACH__ (new i : PlayersFromVehicles)
+				if (includeDriver && includePassenger)
 				{
-					YIELD__ return i;
+					return cur;
+				}
+				if (includeDriver && GetPlayerState(cur) == PLAYER_STATE_DRIVER)
+				{
+					return cur;
+				}
+				if (includePassenger && GetPlayerState(cur) == PLAYER_STATE_PASSENGER)
+				{
+					return cur;
 				}
 			}
-			else
-			{
-				new
-					vehicleSeatsOccupied, 
-					vehicleModelSeats = Vehicle_Seats(vehicleid);
-				FOREACH__ (new i : PlayersFromVehicles)
-				{
-					if (GetPlayerVehicleID(i) == vehicleid)
-					{
-						YIELD__ return i;
-						if (++vehicleSeatsOccupied == vehicleModelSeats) 
-						{
-							return;
-						}
-					}
-				}
-			}
+			cur = Iter_Next(PlayersFromVehicles, cur);
 		}
-		else if (includeDriver)
-		{
-			if (vehicleid == INVALID_VEHICLE_ID)
-			{
-				FOREACH__ (new i : PlayersFromVehicles)
-				{
-					if (GetPlayerState(i) == PLAYER_STATE_DRIVER)
-					{
-						YIELD__ return i;
-					}
-				}
-			}
-			else
-			{
-				FOREACH__ (new i : PlayersFromVehicles)
-				{
-					if (GetPlayerVehicleID(i) == vehicleid && GetPlayerState(i) == PLAYER_STATE_DRIVER)
-					{
-						YIELD__ return i;
-						// You can only have one driver.
-						return;
-					}
-				}
-			}
-		}
-		else if (includePassenger)
-		{
-			if (vehicleid == INVALID_VEHICLE_ID)
-			{
-				FOREACH__ (new i : PlayersFromVehicles)
-				{
-					if (GetPlayerState(i) == PLAYER_STATE_PASSENGER)
-					{
-						YIELD__ return i;
-					}
-				}
-			}
-			else
-			{
-				new
-					vehicleSeatsOccupied, 
-					vehicleModelSeats = Vehicle_Seats(vehicleid) - 1;
-				if (vehicleModelSeats == 0)
-				{
-					// Can't have passengers.
-					return;
-				}
-				FOREACH__ (new i : PlayersFromVehicles)
-				{
-					if (GetPlayerVehicleID(i) == vehicleid && GetPlayerState(i) == PLAYER_STATE_PASSENGER)
-					{
-						YIELD__ return i;
-						if (++vehicleSeatsOccupied == vehicleModelSeats) 
-						{
-							return;
-						}
-					}
-				}
-			}
-		}
-		// Else no loop - we want everyone who is in a vehicle, but not a driver or
-		// a passenger.  I think that limits us to captives in the boot and Sideshow
-		// Bob strapped to the underside.
+		// With neither option we want everyone who is in a vehicle, but not a driver
+		// or a passenger.  I think that limits us to captives in the boot and
+		// Sideshow Bob strapped to the underside.
+		return -1;
 	}
-	#define Iterator@VehicleOccupant iteryield
+	#define Iterator@VehicleOccupant iterstart(-1)
 	
-	iterfunc stock VehiclePassenger(vehicleid = INVALID_VEHICLE_ID)
+	iterfunc stock VehiclePassenger(cur, vehicleid = INVALID_VEHICLE_ID)
 	{
-		Iter_Func@VehicleOccupant(vehicleid, false, true);
+		return Iter_Func@VehicleOccupant(cur, vehicleid, false, true);
 	}
-	#define Iterator@VehiclePassenger iteryield
+	#define Iterator@VehiclePassenger iterstart(-1)
 	
-	iterfunc stock VehicleDriver(vehicleid = INVALID_VEHICLE_ID)
+	iterfunc stock VehicleDriver(cur, vehicleid = INVALID_VEHICLE_ID)
 	{
-		Iter_Func@VehicleOccupant(vehicleid, true, false);
+		return Iter_Func@VehicleOccupant(cur, vehicleid, true, false);
 	}
-	#define Iterator@VehicleDriver iteryield
+	#define Iterator@VehicleDriver iterstart(-1)
 #endif
 
