@@ -345,7 +345,8 @@ FUNC_PAWNDOC(bool:_Command_IsAlt(idx));
  * </remarks>
  *//*------------------------------------------------------------------------**/
 
-#define Command_ErrorRet(%2) (YSI_g_sSystemSettings&e_SYSTEM_SETTINGS:(1<<_:(%2)-1))
+// Always `0` or `1`, not the raw bit, as commands can `return Command_ReProcess();`.
+#define Command_ErrorRet(%2) ((YSI_g_sSystemSettings&e_SYSTEM_SETTINGS:(1<<_:(%2)-1))?1:0)
 #if defined COMMAND_USE_ERRORS
 	
 	#define Command_ErrorMsg(%2) YSI_g_sErrorMessages[%2]
