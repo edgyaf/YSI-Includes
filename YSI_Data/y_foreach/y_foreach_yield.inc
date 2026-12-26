@@ -72,7 +72,7 @@ Optional plugins:
 */
 
 #if !defined MAX_NESTED_ITERATORS
-	#define MAX_NESTED_ITERATORS (4)
+	#define MAX_NESTED_ITERATORS (8)
 #endif
 
 #define YIELD__%0\32;%1; YIELD__%0%1;
@@ -83,7 +83,16 @@ Optional plugins:
 	#define yield YIELD__
 #endif
 
-#define iteryield%9;_:(%9=Iter%9@%0$[_:%2]%9; F@o)&&(I@=-1,Iter_YieldEnter())))?I@:_:F@u:F@l:(F@C:Iter_Func@%0$(),--YSI_gIteratorDepth)?1:2;Iter_YieldLoop();
+// Loops that declare their variable also declare a hidden one, with a destructor.
+// The compiler calls that however the loop is left (including `break` and
+// `return`), which is the only way to know when the saved state can be released.
+#define iteryield%9&_:%3)%9;_:(%9=Iter%9@%0$[_:%2]%9; F@o)&&(I@=-1,Iter_YieldEnter())))?I@:_:F@u:F@l:(F@C:Iter_Func@%0$(),Iter_YieldEnd())?1:_:F@J:F@K:%3$%2$
+
+// No `new`, so nowhere to declare the extra variable.
+#define F@J:F@K:_no_itertag:_no_itertag:F@M$%2$ 2;Iter_YieldLoop();
+#define F@K:%3$%2$ 2,F@Yield:F@Y@%2=F@Yield:YSI_gYieldID;Iter_YieldLoop(_:F@Y@%2);
+#define F@Y@%0\32; F@Y@
+
 #define F@C:%0(,%1) %0(%1)
 
 #if !defined MAX_YIELD_MEMORY
@@ -102,7 +111,15 @@ enum E_ITER_YIELD
 	E_ITER_YIELD_FRM,         // The iterator function context.
 	E_ITER_YIELD_CIP,         // The iterator function continuation.
 	E_ITER_YIELD_FRAME,       // The return frame from `yield`.
-	E_ITER_YIELD_RETURN       // The return address from `yield`.
+	E_ITER_YIELD_RETURN,      // The return address from `yield`.
+	// The assembly doesn't use anything after here.
+	E_ITER_YIELD_ID,          // Uniquely identifies this run of the loop.
+	E_ITER_YIELD_VAR,         // Address of the hidden loop variable.
+	E_ITER_YIELD_BASE,        // `YSI_g_sStackPtr` before the loop.
+	E_ITER_YIELD_DATA,        // `YSI_g_sStackPtr` after the last `yield`.
+	E_ITER_YIELD_TOP,         // The last slot used by the iterator function.
+	E_ITER_YIELD_PARENT,      // The iterator function this loop is in.
+	bool:E_ITER_YIELD_BODY    // In the loop body, not the iterator function.
 }
 
 static stock
@@ -111,11 +128,126 @@ static stock
 	YSI_g_sStackPtr = 0;
 
 stock
-	YSI_gIteratorDepth = -1;
+	// The loop that most recently got a value, or ended.
+	YSI_gYieldID = 0;
+
+static stock
+	// The last slot in use.
+	YSI_g_sYieldTop = -1,
+	// The slot whose iterator function is currently running.
+	YSI_g_sYieldRunning = -1,
+	YSI_g_sYieldNextID = 0,
+	bool:YSI_g_sYieldFailed = false;
 
 static
 	YSI_g_sPtr = 0;
 #pragma unused YSI_g_sPtr
+
+/**
+ * <library>y_iterate</library>
+ * <param name="slot">The slot to get.</param>
+ * <remarks>
+ *   Point <c>YSI_g_sPtr</c> at the start of a slot.
+ * </remarks>
+ */
+
+static stock Iter_YieldPoint_(slot)
+{
+	#emit CONST.alt    YSI_g_sIteratorStack
+	#emit LOAD.S.pri   slot
+	#emit IDXADDR
+	#emit MOVE.alt
+	#emit LOAD.I
+	#emit ADD
+	#emit STOR.pri     YSI_g_sPtr
+}
+
+/**
+ * <library>y_iterate</library>
+ * <param name="slot">The slot to release.</param>
+ * <remarks>
+ *   Release this slot, and everything after it.
+ * </remarks>
+ */
+
+static stock Iter_YieldRelease_(slot)
+{
+	YSI_g_sStackPtr = YSI_g_sIteratorStack[slot][E_ITER_YIELD_BASE];
+	YSI_g_sYieldTop = slot - 1;
+}
+
+/**
+ * <library>y_iterate</library>
+ * <param name="stk">The stack pointer at the start of the new loop.</param>
+ * <param name="ret">The address of the new loop.</param>
+ * <param name="all">Also release loops at the same stack address.</param>
+ * <remarks>
+ *   Release loops that were left without being cleaned up.  That's those with no
+ *   <c>new</c>, and those stopped by a run-time error.  The stack grows down, so
+ *   anything that started below the current address has gone.
+ * </remarks>
+ */
+
+static stock Iter_YieldCollect_(stk, ret, bool:all)
+{
+	new
+		slot = 0,
+		running = -1,
+		start = 0;
+	while (slot <= YSI_g_sYieldTop)
+	{
+		start = YSI_g_sIteratorStack[slot][E_ITER_YIELD_STACK_START];
+		if (start < stk || (start == stk && (all || YSI_g_sIteratorStack[slot][E_ITER_YIELD_RETURN] == ret)))
+		{
+			Iter_YieldRelease_(slot);
+			YSI_g_sYieldRunning = running;
+			return;
+		}
+		if (YSI_g_sIteratorStack[slot][E_ITER_YIELD_BODY])
+		{
+			// Skip loops within the iterator function.  Their stack is saved, so
+			// the addresses are meaningless here.
+			slot = YSI_g_sIteratorStack[slot][E_ITER_YIELD_TOP] + 1;
+		}
+		else
+		{
+			running = slot++;
+		}
+	}
+}
+
+/**
+ * <library>y_iterate</library>
+ * <param name="loop">The hidden loop variable.</param>
+ * <remarks>
+ *   Called by the compiler when a loop is left for any reason.  The address is
+ *   checked because <c>inline</c> functions get copies of the variables around
+ *   them, and will destroy those copies too.
+ * </remarks>
+ */
+
+stock operator~(F@Yield:loop[], size)
+{
+	#pragma unused size
+	new
+		address = 0;
+	#emit LOAD.S.pri   loop
+	#emit STOR.S.pri   address
+	for (new slot = YSI_g_sYieldTop; slot >= 0; --slot)
+	{
+		if (YSI_g_sIteratorStack[slot][E_ITER_YIELD_ID] == _:loop[0])
+		{
+			if (YSI_g_sIteratorStack[slot][E_ITER_YIELD_VAR] == address)
+			{
+				// The same as `Iter_YieldRelease_`.  DO NOT call any functions
+				// from this destructor, that can crash the 3.10.10 compiler.
+				YSI_g_sStackPtr = YSI_g_sIteratorStack[slot][E_ITER_YIELD_BASE];
+				YSI_g_sYieldTop = slot - 1;
+			}
+			return;
+		}
+	}
+}
 
 /**
  * <remarks>
@@ -141,6 +273,53 @@ public OnCodeInit()
 
 /**
  * <library>y_iterate</library>
+ * <returns>
+ *   <c>true</c> if there are no slots left.
+ * </returns>
+ * <remarks>
+ *   Get a new slot, on behalf of <c>Iter_YieldEnter</c>.
+ * </remarks>
+ */
+
+static stock bool:Iter_YieldAllocate_()
+{
+	new
+		stk = 0,
+		ret = 0;
+	// Our parent's return address, and the stack after our parent returns.
+	#emit LOAD.S.pri   __frame_offset
+	#emit ADD.C        __1_cell
+	#emit LOAD.I
+	#emit STOR.S.pri   ret
+	#emit LOAD.S.pri   __frame_offset
+	#emit ADD.C        __3_cells
+	#emit STOR.S.pri   stk
+	Iter_YieldCollect_(stk, ret, false);
+	if (YSI_g_sYieldTop + 1 >= MAX_NESTED_ITERATORS)
+	{
+		Iter_YieldCollect_(stk, ret, true);
+		if (YSI_g_sYieldTop + 1 >= MAX_NESTED_ITERATORS)
+		{
+			YSI_g_sYieldFailed = true;
+			return true;
+		}
+	}
+	new
+		slot = ++YSI_g_sYieldTop;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_ID] = ++YSI_g_sYieldNextID;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_VAR] = 0;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_BASE] = YSI_g_sStackPtr;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_DATA] = YSI_g_sStackPtr;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_TOP] = slot;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_PARENT] = YSI_g_sYieldRunning;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_BODY] = false;
+	YSI_g_sYieldRunning = slot;
+	Iter_YieldPoint_(slot);
+	return false;
+}
+
+/**
+ * <library>y_iterate</library>
  * <remarks>
  * </remarks>
  */
@@ -149,7 +328,7 @@ stock bool:Iter_YieldEnter()
 {
 	// This is called as:
 	//   
-	//   iter_var = (I@ = -1, Iter_YieldEnter() ? I@ : (iter_func(), --YSI_gIteratorDepth));
+	//   iter_var = (I@ = -1, Iter_YieldEnter() ? I@ : (iter_func(), Iter_YieldEnd()));
 	//   
 	// (More-or-less, there's an extra conditional to avoid a compiler bug).
 	// 
@@ -157,21 +336,13 @@ stock bool:Iter_YieldEnter()
 	// yet, we can use the default iterator value for the fail case!  It is
 	// important that the `true` case is the fail case, as the return value may
 	// often be a non-zero jump address (i.e. the return address).
-	if (++YSI_gIteratorDepth >= MAX_NESTED_ITERATORS)
+	if (Iter_YieldAllocate_())
 	{
 		Debug_Error("Too many nested `foreach` yield loops.  Increase `MAX_NESTED_ITERATORS`.");
 		return true;
 	}
 	{}
-	// Load a pointer to the first address.  We know we are in range, so there's
-	// no `BOUNDS` check here.
-	#emit CONST.alt    YSI_g_sIteratorStack
-	#emit LOAD.pri     YSI_gIteratorDepth
-	#emit IDXADDR
-	#emit MOVE.alt
-	#emit LOAD.I
-	#emit ADD
-	#emit MOVE.alt
+	#emit LOAD.alt     YSI_g_sPtr
 	// Blank a load of data.
 	#emit ZERO.pri
 	#emit FILL         __11_cells
@@ -201,9 +372,82 @@ stock bool:Iter_YieldEnter()
 	return false;
 }
 
+/**
+ * <library>y_iterate</library>
+ * <remarks>
+ *   The iterator function has ended, instead of using <c>yield</c>.
+ * </remarks>
+ */
+
+stock Iter_YieldEnd()
+{
+	new
+		slot = YSI_g_sYieldRunning;
+	YSI_g_sYieldRunning = YSI_g_sIteratorStack[slot][E_ITER_YIELD_PARENT];
+	YSI_g_sYieldTop = slot;
+	YSI_g_sStackPtr = YSI_g_sIteratorStack[slot][E_ITER_YIELD_BASE];
+	YSI_gYieldID = YSI_g_sIteratorStack[slot][E_ITER_YIELD_ID];
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_BODY] = true;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_TOP] = slot;
+	return 1;
+}
+
 static stock
 	size_l = 0,
 	src_l = 0;
+
+/**
+ * <library>y_iterate</library>
+ * <param name="id">The loop to find, or <c>0</c> to use the stack.</param>
+ * <returns>
+ *   The slot used by the loop calling <c>Iter_YieldLoop</c>, or <c>-1</c>.
+ * </returns>
+ */
+
+static stock Iter_YieldFind_(id)
+{
+	new
+		slot = YSI_g_sYieldTop,
+		best = -1,
+		stk = 0,
+		ret = 0;
+	// Our parent's return address, and the stack after our parent returns.  The
+	// parent has one parameter.
+	#emit LOAD.S.pri   __frame_offset
+	#emit ADD.C        __1_cell
+	#emit LOAD.I
+	#emit STOR.S.pri   ret
+	#emit LOAD.S.pri   __frame_offset
+	#emit ADD.C        __4_cells
+	#emit STOR.S.pri   stk
+	if (id)
+	{
+		while (slot >= 0 && YSI_g_sIteratorStack[slot][E_ITER_YIELD_ID] != id)
+		{
+			--slot;
+		}
+		if (slot >= 0)
+		{
+			// The hidden variable was the last thing put on the stack.
+			YSI_g_sIteratorStack[slot][E_ITER_YIELD_VAR] = stk;
+		}
+		return slot;
+	}
+	// With no `new` nested loops can start at the same stack address.  The one we
+	// want is the closest one before this code.
+	while (slot >= 0)
+	{
+		if (YSI_g_sIteratorStack[slot][E_ITER_YIELD_STACK_START] == stk && YSI_g_sIteratorStack[slot][E_ITER_YIELD_RETURN] < ret)
+		{
+			if (best == -1 || YSI_g_sIteratorStack[slot][E_ITER_YIELD_RETURN] > YSI_g_sIteratorStack[best][E_ITER_YIELD_RETURN])
+			{
+				best = slot;
+			}
+		}
+		--slot;
+	}
+	return best;
+}
 
 /**
  * <library>y_iterate</library>
@@ -243,28 +487,40 @@ static stock
  * </remarks>
  */
 
-stock bool:Iter_YieldLoop()
+stock bool:Iter_YieldLoop(id = 0)
 {
-	if ((YSI_g_sIteratorStack[YSI_gIteratorDepth + 1][E_ITER_YIELD_FIRST] ^= 1))
+	if (YSI_g_sYieldFailed)
+	{
+		YSI_g_sYieldFailed = false;
+		return false;
+	}
+	new
+		slot = Iter_YieldFind_(id);
+	if (slot == -1)
+	{
+		return false;
+	}
+	if ((YSI_g_sIteratorStack[slot][E_ITER_YIELD_FIRST] ^= 1))
 	{
 		// If there is nothing allocated here, we fell out of the iterator
 		// function and so the loop is over.
-		if (!YSI_g_sIteratorStack[YSI_gIteratorDepth + 1][E_ITER_YIELD_STACK_SIZE])
+		if (!YSI_g_sIteratorStack[slot][E_ITER_YIELD_STACK_SIZE])
 		{
 			// Release our stack.
+			Iter_YieldRelease_(slot);
 			return false;
 		}
 		// Otherwise, the iterator continued, so the loop should as well.
 	}
 	else
 	{
-		#emit INC          YSI_gIteratorDepth
-		#emit CONST.alt    YSI_g_sIteratorStack
-		#emit LOAD.pri     YSI_gIteratorDepth
-		#emit IDXADDR
-		#emit MOVE.alt
-		#emit LOAD.I
-		#emit ADD
+		// Go back to the state when `yield` was called.
+		YSI_g_sYieldTop = YSI_g_sIteratorStack[slot][E_ITER_YIELD_TOP];
+		YSI_g_sYieldRunning = slot;
+		YSI_g_sStackPtr = YSI_g_sIteratorStack[slot][E_ITER_YIELD_DATA];
+		YSI_g_sIteratorStack[slot][E_ITER_YIELD_BODY] = false;
+		Iter_YieldPoint_(slot);
+		#emit LOAD.pri     YSI_g_sPtr
 		#emit ADD.C        __2_cells
 		#emit STOR.pri     YSI_g_sPtr
 		#emit MOVE.alt
@@ -324,6 +580,47 @@ stock bool:Iter_YieldLoop()
 
 /**
  * <library>y_iterate</library>
+ * <returns>
+ *   <c>false</c> if there isn't enough memory to save the iterator function.
+ * </returns>
+ * <remarks>
+ *   Leave the running iterator function, on behalf of <c>Iter_YieldReturn</c>.
+ * </remarks>
+ */
+
+static stock bool:Iter_YieldSuspend_()
+{
+	new
+		slot = YSI_g_sYieldRunning,
+		size = 0,
+		end = 0;
+	// The stack after our parent returns.  The parent has one parameter.
+	#emit LOAD.S.pri   __frame_offset
+	#emit ADD.C        __4_cells
+	#emit STOR.S.pri   size
+	size = YSI_g_sIteratorStack[slot][E_ITER_YIELD_STACK_START] - size;
+	#emit LCTRL        __hea
+	#emit STOR.S.pri   end
+	size += end - YSI_g_sIteratorStack[slot][E_ITER_YIELD_HEAP_START];
+	#emit CONST.pri    YSI_g_sStack
+	#emit STOR.S.pri   end
+	end += sizeof (YSI_g_sStack) * cellbytes;
+	YSI_g_sYieldRunning = YSI_g_sIteratorStack[slot][E_ITER_YIELD_PARENT];
+	YSI_gYieldID = YSI_g_sIteratorStack[slot][E_ITER_YIELD_ID];
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_BODY] = true;
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_TOP] = YSI_g_sYieldTop;
+	Iter_YieldPoint_(slot);
+	if (YSI_g_sStackPtr + size > end)
+	{
+		Debug_Error("Not enough memory for `yield`.  Increase `MAX_YIELD_MEMORY`.");
+		return false;
+	}
+	YSI_g_sIteratorStack[slot][E_ITER_YIELD_DATA] = YSI_g_sStackPtr + size;
+	return true;
+}
+
+/**
+ * <library>y_iterate</library>
  * <remarks>
  * </remarks>
  */
@@ -334,15 +631,14 @@ stock Iter_YieldReturn(value)
 	const minus8 = -8;
 	// This does the return through the global scope.
 	I@ = value;
-	// Load a pointer to the first address.  We know we are in range, so there's
-	// no `BOUNDS` check here.
-	#emit CONST.alt    YSI_g_sIteratorStack
-	#emit LOAD.pri     YSI_gIteratorDepth
-	#emit IDXADDR
-	#emit MOVE.alt
-	#emit LOAD.I
-	#emit ADD
-	#emit STOR.pri     YSI_g_sPtr
+	if (YSI_g_sYieldRunning == -1)
+	{
+		Debug_Error("`yield` used outside a `foreach` loop.");
+		return;
+	}
+	if (Iter_YieldSuspend_())
+	{
+	#emit LOAD.pri     YSI_g_sPtr
 	// Stack (excluding this function and intermediate results).
 	#emit ADD.C        __1_cell
 	#emit MOVE.alt
@@ -401,6 +697,14 @@ stock Iter_YieldReturn(value)
 	#emit POP.alt
 	#emit ADD
 	#emit STOR.pri     YSI_g_sStackPtr
+	}
+	else
+	{
+		// Not saved.  The loop will end when it sees this has no size.
+		#emit LOAD.pri     YSI_g_sPtr
+		#emit ADD.C        __3_cells
+		#emit STOR.pri     YSI_g_sPtr
+	}
 	#emit LOAD.pri     YSI_g_sPtr
 	#emit ADD.C        __4_cells
 	#emit MOVE.alt
@@ -423,8 +727,6 @@ stock Iter_YieldReturn(value)
 	#emit CONST.pri    minus5
 	#emit LIDX
 	#emit SCTRL        __hea
-	// No longer in this iterator.
-	#emit DEC          YSI_gIteratorDepth
 	#emit CONST.pri    2
 	#emit LIDX
 	#emit SCTRL        __jit_jump

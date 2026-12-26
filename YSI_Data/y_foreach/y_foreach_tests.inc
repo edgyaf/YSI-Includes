@@ -5418,3 +5418,101 @@ static stock
 	CallLocalFunction("OnPlayerStateChange", "iii", 6, _:PLAYER_STATE_ONFOOT, _:PLAYER_STATE_PASSENGER);
 }
 
+iterfunc stock y_iter_yield8(n)
+{
+	for (new i = 0; i != n; ++i)
+	{
+		YIELD__ return i;
+	}
+}
+#define Iterator@y_iter_yield8 iteryield
+
+iterfunc stock y_iter_yield9(n)
+{
+	for (new i = 0; i != n; ++i)
+	{
+		FOREACH__ (new j : y_iter_yield8(5))
+		{
+			if (j == 2)
+			{
+				break;
+			}
+		}
+		YIELD__ return i + 10;
+	}
+}
+#define Iterator@y_iter_yield9 iteryield
+
+static stock y_iter_yield8_Return(n)
+{
+	FOREACH__ (new i : y_iter_yield8(n))
+	{
+		FOREACH__ (new j : y_iter_yield9(n))
+		{
+			if (i == 1 && j == 11)
+			{
+				return i * 100 + j;
+			}
+		}
+	}
+	return -1;
+}
+
+static stock y_iter_yield8_Existing(n)
+{
+	new i;
+	FOREACH__ (i : y_iter_yield8(n))
+	{
+		if (i == 1)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+@test(.group = "y_iterate") y_iter_yield8_Nested()
+{
+	new
+		answers[] = { 10, 11, 110, 111, 210, 211 },
+		idx = 0,
+		x,
+		y;
+	FOREACH__ (new i : y_iter_yield8(3))
+	{
+		FOREACH__ (new j : y_iter_yield9(2))
+		{
+			ASSERT(idx < sizeof (answers) && i * 100 + j == answers[idx]);
+			++idx;
+		}
+	}
+	ASSERT_EQ(idx, sizeof (answers));
+	idx = 0;
+	FOREACH__ (x : y_iter_yield8(3))
+	{
+		FOREACH__ (y : y_iter_yield9(2))
+		{
+			ASSERT(idx < sizeof (answers) && x * 100 + y == answers[idx]);
+			++idx;
+		}
+	}
+	ASSERT_EQ(idx, sizeof (answers));
+}
+
+@test(.group = "y_iterate") y_iter_yield8_Leave()
+{
+	// These used to never release the memory, and so would eventually crash.
+	for (new n = 0; n != 500; ++n)
+	{
+		ASSERT_EQ(y_iter_yield8_Return(3), 111);
+		ASSERT_EQ(y_iter_yield8_Existing(3), 1);
+		FOREACH__ (new i : y_iter_yield9(3))
+		{
+			if (i == 11)
+			{
+				break;
+			}
+		}
+	}
+}
+

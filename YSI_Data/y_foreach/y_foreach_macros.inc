@@ -1077,7 +1077,9 @@ const F@Q = cellbits - 1;
 
 // Special iterators without extra defines.  Default to -1 start value.  The
 // many extra brackets are needed to ensure that other macros match.
-#define F@A:%9$%1,%0(%2)%8,%8$ F@s(Iterator@%0)-1+_:((F@h:iterstart@%0))+_:F@x:F@h:Iterator@%0);_:(%1=Iter_Func@%0(%2)F@a$[_:%1])!=(F@s(Iterator@%0)-1+_:F@h:Iterator@%0+iterstart@%0);
+// `& F@M` does nothing, it is just to pass the tag on to `iteryield`.
+const F@M = -1;
+#define F@A:%9$%1,%0(%2)%8,%8$ F@s(Iterator@%0)-1+_:((F@h:iterstart@%0))+_:F@x:F@h:Iterator@%0&_:%8F@M);_:(%1=Iter_Func@%0(%2)F@a$[_:%1])!=(F@s(Iterator@%0)-1+_:F@h:Iterator@%0+iterstart@%0);
 #define F@x:%6);_:(%1=%9@%0(%2)%9[%4])!=%3; %6);_:(%1=Iter_Func@%0(%4,%2)%9)!=%3;
 
 #define F@o))-1+(%5,%6));_:(%9)!=_:%9(%1=%2$(_:%1)); F@o))-1+(%5)),itrst:Iter_State@%1=itrst:(%6);_:(%5)!=_:F@u:F@l:(%1=%2$(_:Iter_State@%1,_:%1));
@@ -1087,7 +1089,7 @@ const F@Q = cellbits - 1;
 #define F@l:(%0[%2]%8$(%1)%9) (%0(%1,%2)%8$%9)
 
 // Normal iterator.
-#define F@m:%9$%1,%0,%8$ F@s(Iterator@%0)-1);_:(%1=Iterator@%0 F@a$[_:%1]&%8cellmax)!=(F@s(Iterator@%0)-1);
+#define F@m:%9$%1,%0,%8$ F@s(Iterator@%0)-1&_:%8F@M);_:(%1=Iterator@%0 F@a$[_:%1]&%8cellmax)!=(F@s(Iterator@%0)-1);
 
 // Reverse multi-iterator.
 #define F@p:%9$%1,%0<%2>$ F@s(Iterator@%0)-2-(%2)));_:(%1=Iter_Prev_InternalB(Iter_Multi@%0,,Iterator@%0,%1))<(F@s(Iterator@%0)-F@s(Iter_Multi@%0));
@@ -1145,7 +1147,8 @@ const F@Q = cellbits - 1;
 #define Y_FOREACH_SIXTH;%1|||Y_FOREACH_SEVENTH|||%2||| %1=_Y_ITER_DO_FOREACH(%1,%2,_no_itertag:)
 
 // This is called if "%1" didn't have "new" at the start.
-#define Y_FOREACH_FIFTH|||Y_FOREACH_FOURTH|||%1:%2||| _Y_ITER_DO_FOREACH(%1,%2,_no_itertag:)
+// The doubled tag has no effect, except to tell `iteryield` there was no `new`.
+#define Y_FOREACH_FIFTH|||Y_FOREACH_FOURTH|||%1:%2||| _Y_ITER_DO_FOREACH(%1,%2,_no_itertag:_no_itertag:)
 
 // This is the old version, but DON'T add "new" because that already exists from
 // the failed "new" macro call above.

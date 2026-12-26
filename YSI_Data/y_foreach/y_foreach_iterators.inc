@@ -1159,8 +1159,8 @@ static stock const
 	#define OnPlayerStateChange(%0,%1,%2) CHAIN_PUBLIC:Iter_OnPlayerStateChange(%0, %1, %2)
 	CHAIN_FORWARD:Iter_OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate) = 1;
 	
-	// These are deliberately not `yield` iterators.  Those never release their saved
-	// state when a loop is left early (`break` or `return`), and can't be nested.
+	// These are deliberately not `yield` iterators.  There's no state to save, so
+	// this is faster.
 	iterfunc stock VehicleOccupant(cur, vehicleid = INVALID_VEHICLE_ID, bool:includeDriver = true, bool:includePassenger = true)
 	{
 		cur = (cur == -1) ? Iter_First(PlayersFromVehicles) : Iter_Next(PlayersFromVehicles, cur);
