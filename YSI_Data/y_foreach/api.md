@@ -394,6 +394,10 @@ Iter_Alloc(iter[])
 |	---	|	---	|
 | 	`iter`	 | 	`Iterator [] ` Name of the iterator to get the first free slot in.	 |
 
+#### Returns
+The value that was added, or `ITER_NONE` (`cellmin`) if the iterator is full.
+
+
 #### Remarks
 Finds an empty slot in an iterator, adds that slot to the iterator, and returns the now added slot. native Iter_Alloc(Iterator:Name<>);
 
@@ -682,6 +686,10 @@ Iter_Free(iter[])
 |	---	|	---	|
 | 	`iter`	 | 	`Iterator [] ` Name of the iterator to get the first free slot in.	 |
 
+#### Returns
+The first unused value, or `ITER_NONE` (`cellmin`) if the iterator is full.
+
+
 #### Remarks
 Wrapper for Iter_Free_Internal. Returns a slot NOT in the current iterator. native Iter_Free(Iterator:Name<>);
 
@@ -706,6 +714,10 @@ Iter_FreeMulti(iter[])
 | 	**Name**	 | 	**Info**	 |
 |	---	|	---	|
 | 	`iter`	 | 	`Iterator [] ` Name of the multi-iterator to get the first free slot in.	 |
+
+#### Returns
+The first slot with no values in it, or `ITER_NONE` (`cellmin`) if every slot has some.
+
 
 #### Remarks
 Wrapper for Iter_FreeMulti_Internal. Returns a slot NOT in the current multi-iterator. native Iter_FreeMulti(Iterator:Name<>);
@@ -1073,6 +1085,10 @@ Iter_RandomFree(iter[])
 | 	**Name**	 | 	**Info**	 |
 |	---	|	---	|
 | 	`iter`	 | 	`Iterator [] ` Name of the iterator to get a random unused slot for.	 |
+
+#### Returns
+A random unused value, or `ITER_NONE` (`cellmin`) if the iterator is full.
+
 
 #### Remarks
 Wrapper for Iter_RandomFree_Internal. native Iter_RandomFree(Iterator:Name<>);

@@ -1285,6 +1285,69 @@ iterfunc stock TestState2_y_iter(iterstate[2], cur)
 	//printf("%d %d %d %d %d %d %d %d %d %d %d %d %d", Iterator@iter1[0], Iterator@iter1[1], Iterator@iter1[2], Iterator@iter1[3], Iterator@iter1[4], Iterator@iter1[5], Iterator@iter1[6], Iterator@iter1[7], Iterator@iter1[8], Iterator@iter1[9], Iterator@iter1[10], Iterator@iter1[11], Iterator@iter1[12]);
 }
 
+@test(.group = "y_iterate") y_iter_Iter_AllocFull()
+{
+	new
+		Iterator:iter1<4>;
+	for (new i = 0; i != 4; ++i)
+	{
+		ASSERT_EQ(Iter_Free(iter1), i);
+		ASSERT_EQ(Iter_Alloc(iter1), i);
+	}
+	ASSERT_EQ(Iter_Free(iter1), ITER_NONE);
+	ASSERT_EQ(Iter_Alloc(iter1), ITER_NONE);
+	ASSERT_EQ(Iter_RandomFree(iter1), ITER_NONE);
+	ASSERT_EQ(Iter_Count(iter1), 4);
+	// Free one again.
+	Iter_Remove(iter1, 2);
+	ASSERT_EQ(Iter_RandomFree(iter1), 2);
+	ASSERT_EQ(Iter_Free(iter1), 2);
+	ASSERT_EQ(Iter_Alloc(iter1), 2);
+	ASSERT_EQ(Iter_Alloc(iter1), INVALID_ITERATOR_SLOT);
+}
+
+@test(.group = "y_iterate") y_iter_Iter_AllocFullArray()
+{
+	new
+		Iterator:iter1[2]<4>;
+	Iter_Init(iter1);
+	for (new i = 0; i != 4; ++i)
+	{
+		ASSERT_EQ(Iter_Alloc(iter1[1]), i);
+	}
+	ASSERT_EQ(Iter_Free(iter1[1]), ITER_NONE);
+	ASSERT_EQ(Iter_Alloc(iter1[1]), ITER_NONE);
+	ASSERT_EQ(Iter_RandomFree(iter1[1]), ITER_NONE);
+	ASSERT_EQ(Iter_Count(iter1[1]), 4);
+	// The other one is still empty.
+	ASSERT_ZE(Iter_Free(iter1[0]));
+	ASSERT_ZE(Iter_Alloc(iter1[0]));
+}
+
+@test(.group = "y_iterate") y_iter_Iter_AllocFullMulti()
+{
+	new
+		Iterator:iter1<3, 4>;
+	ASSERT_ZE(Iter_FreeMulti(iter1<>));
+	// All the slots share the same values.
+	for (new i = 0; i != 4; ++i)
+	{
+		ASSERT_EQ(Iter_Alloc(iter1<i % 3>), i);
+	}
+	ASSERT_EQ(Iter_Free(iter1<>), ITER_NONE);
+	ASSERT_EQ(Iter_Free(iter1<1>), ITER_NONE);
+	ASSERT_EQ(Iter_Alloc(iter1<1>), ITER_NONE);
+	ASSERT_EQ(Iter_RandomFree(iter1<1>), ITER_NONE);
+	ASSERT_EQ(Iter_FreeMulti(iter1<>), ITER_NONE);
+	ASSERT_EQ(Iter_Count(iter1<>), 4);
+	// Empty one slot.
+	Iter_Clear(iter1<2>);
+	ASSERT_EQ(Iter_FreeMulti(iter1<>), 2);
+	ASSERT_EQ(Iter_Free(iter1<0>), 2);
+	ASSERT_EQ(Iter_Alloc(iter1<0>), 2);
+	ASSERT_EQ(Iter_Alloc(iter1<2>), ITER_NONE);
+}
+
 @test(.group = "y_iterate") y_iter_Normal()
 {
 	new

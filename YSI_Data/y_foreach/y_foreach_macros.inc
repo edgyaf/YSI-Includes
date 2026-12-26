@@ -296,6 +296,10 @@ FUNC_PAWNDOC(Iter_Remove(Iterator:iter<>, value));
 /*-------------------------------------------------------------------------*//**
  * <library>y_iterate</library>
  * <param name="iter">Name of the iterator to get the first free slot in.</param>
+ * <returns>
+ *   The first unused value, or <c>ITER_NONE</c>
+ *   (<c>cellmin</c>) if the iterator is full.
+ * </returns>
  * <remarks>
  *   Wrapper for Iter_Free_Internal.  Returns a slot NOT in the current
  *   iterator.
@@ -313,6 +317,10 @@ FUNC_PAWNDOC(Iter_Free(Iterator:iter<>));
 /*-------------------------------------------------------------------------*//**
  * <library>y_iterate</library>
  * <param name="iter">Name of the multi-iterator to get the first free slot in.</param>
+ * <returns>
+ *   The first slot with no values in it, or <c>ITER_NONE</c>
+ *   (<c>cellmin</c>) if every slot has some.
+ * </returns>
  * <remarks>
  *   Wrapper for Iter_FreeMulti_Internal.  Returns a slot NOT in the current
  *   multi-iterator.
@@ -441,6 +449,10 @@ FUNC_PAWNDOC(Iter_RandomRemove(Iterator:iter<>));
 /*-------------------------------------------------------------------------*//**
  * <library>y_iterate</library>
  * <param name="iter">Name of the iterator to get a random unused slot for.</param>
+ * <returns>
+ *   A random unused value, or <c>ITER_NONE</c>
+ *   (<c>cellmin</c>) if the iterator is full.
+ * </returns>
  * <remarks>
  *   Wrapper for Iter_RandomFree_Internal.
  *
@@ -609,6 +621,10 @@ FUNC_PAWNDOC(Iter_NonFull(Iterator:iter<>));
 /*-------------------------------------------------------------------------*//**
  * <library>y_iterate</library>
  * <param name="iter">Name of the iterator to get the first free slot in.</param>
+ * <returns>
+ *   The value that was added, or <c>ITER_NONE</c>
+ *   (<c>cellmin</c>) if the iterator is full.
+ * </returns>
  * <remarks>
  *   Finds an empty slot in an iterator, adds that slot to the iterator, and
  *   returns the now added slot.
