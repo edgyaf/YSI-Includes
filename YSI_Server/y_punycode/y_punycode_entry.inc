@@ -305,8 +305,9 @@ stock Puny_EncodeHash(string:dst[], const string:src[], &hash, wlen = sizeof (ds
 				break;
 			}
 			ch = tolower(ch),
-			dst[widx++] = ch,
 			hash = hash * 33 ^ ch;
+			// Keep reading (and hashing) even when there's no more space.
+			if (widx < wlen) dst[widx++] = ch;
 		}
 		else bb = false;
 	}
@@ -370,7 +371,7 @@ stock Puny_EncodeHash(string:dst[], const string:src[], &hash, wlen = sizeof (ds
  *//*------------------------------------------------------------------------**/
 
 FUNC_PAWNDOC(_Puny_Basic(num));
-#define _Puny_Basic(%0) (((%0) > 25) ? ((%0) + ('0' - 25)) : ((%0) + 'a'))
+#define _Puny_Basic(%0) (((%0) > 25) ? ((%0) + ('0' - 26)) : ((%0) + 'a'))
 
 /*-------------------------------------------------------------------------*//**
  * <param name="bias">Part of the state machine.</param>

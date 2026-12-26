@@ -120,6 +120,39 @@ Optional plugins:
 	ASSERT_SAME(dst, "bcher@kva");
 }
 
+@test(.group = "y_punycode") y_punycode_digits()
+{
+	new
+		dst[32],
+		hash = 0;
+	Puny_Encode(dst, "m\xFC;nchen");
+	ASSERT_SAME(dst, "mnchen-3ya");
+	Puny_Encode(dst, "gr\xF6;\xDF;e");
+	ASSERT_SAME(dst, "gre-6ka8i");
+	Puny_EncodeHash(dst, "M\xFC;NCHEN", hash, sizeof (dst), '@');
+	ASSERT_SAME(dst, "mnchen@3ya");
+	ASSERT_EQ(hash, BernsteinHash("mnchen@3ya"));
+	Puny_Decode(dst, "mnchen-3ya");
+	ASSERT_SAME(dst, "m\xFC;nchen");
+	Puny_Decode(dst, "gre-6ka8i");
+	ASSERT_SAME(dst, "gr\xF6;\xDF;e");
+}
+
+@test(.group = "y_punycode") y_punycode_long()
+{
+	// `Puny_EncodeHash` must not write past the end of the destination.
+	new
+		dst[2][8],
+		hash = 0;
+	dst[1] = "after";
+	ASSERT_EQ(Puny_EncodeHash(dst[0], "abcdefghijklmnop rest", hash, sizeof (dst[])), 16);
+	ASSERT_SAME(dst[0], "abcdefg");
+	ASSERT_SAME(dst[1], "after");
+	ASSERT_EQ(hash, BernsteinHash("abcdefghijklmnop"));
+	ASSERT_EQ(Puny_EncodeHash(dst[0], "abcdefghijk\xFC;lmnop rest", hash, sizeof (dst[])), 17);
+	ASSERT_SAME(dst[1], "after");
+}
+
 @test(.group = "y_punycode") y_punycode_hash()
 {
 	new
